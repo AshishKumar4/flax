@@ -327,6 +327,28 @@ class TestGraphUtils(parameterized.TestCase):
     assert isinstance(p2, Tree)
     assert p2.a == 1
 
+  def test_jax_pytree_nodes_are_graph_pytree_nodes(self):
+    # Builtin containers, a custom node and a registered dataclass are pytree
+    # nodes as JAX flattens them; a Variable and a graph node are not.
+    @jax.tree_util.register_dataclass
+    @dataclasses.dataclass
+    class Pair:
+      left: Any
+      right: Any
+
+    class Box:
+      def __init__(self, value):
+        self.value = value
+
+    jax.tree_util.register_pytree_node(
+        Box, lambda box: ((box.value,), None), lambda _, xs: Box(xs[0]))
+
+    for node in ((1, 2), [1], {"a": 1}, None, Pair(1, 2), Box(1)):
+      self.assertTrue(nnx.graphlib.is_pytree_node(node), node)
+    self.assertFalse(nnx.graphlib.is_pytree_node(nnx.Param(1)))
+    self.assertFalse(nnx.graphlib.is_pytree_node(nnx.Linear(2, 2, rngs=nnx.Rngs(0))))
+    self.assertFalse(nnx.graphlib.is_pytree_node(1))
+
   def test_pytree_node(self):
     @struct.dataclass
     class Tree:
