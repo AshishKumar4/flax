@@ -264,8 +264,9 @@ class LiftTest(absltest.TestCase):
     scanned = axes_scan.scan(body, in_axes=0, out_axes=0)
     with jax.set_mesh(mesh):
       jax.eval_shape(lambda xs: scanned((), 0.0, xs), xs)
-    self.assertEqual(steps[-1].partitions, (None,))
-    self.assertEqual(steps[-1].reduced, frozenset({'model'}))
+    # Every trace of the body, Flax's own first one too.
+    self.assertEqual({(spec.partitions, spec.reduced) for spec in steps},
+                     {((None,), frozenset({'model'}))})
 
 
 if __name__ == '__main__':
