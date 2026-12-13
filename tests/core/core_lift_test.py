@@ -19,7 +19,7 @@ from jax import numpy as jnp
 from jax import random
 
 from flax import errors
-from flax.core import FrozenDict, apply, copy, init, lift, nn
+from flax.core import FrozenDict, apply, axes_scan, copy, init, lift, nn
 
 
 class LiftTest(absltest.TestCase):
@@ -249,6 +249,23 @@ class LiftTest(absltest.TestCase):
       return x
 
     init(test)(random.key(0), 1.0)
+
+  def test_scan_steps_keep_the_reduced_axes_of_their_inputs(self):
+    mesh = jax.make_mesh(
+        (1,), ('model',), axis_types=(jax.sharding.AxisType.Explicit,))
+    xs = jax.ShapeDtypeStruct((3, 4), jnp.float32, sharding=jax.NamedSharding(
+        mesh, jax.P(None, None, reduced={'model'})))
+    steps = []
+
+    def body(broadcast_in, carry, x):
+      steps.append(jax.typeof(x).sharding.spec)
+      return broadcast_in, carry, x
+
+    scanned = axes_scan.scan(body, in_axes=0, out_axes=0)
+    with jax.set_mesh(mesh):
+      jax.eval_shape(lambda xs: scanned((), 0.0, xs), xs)
+    self.assertEqual(steps[-1].partitions, (None,))
+    self.assertEqual(steps[-1].reduced, frozenset({'model'}))
 
 
 if __name__ == '__main__':

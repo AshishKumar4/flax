@@ -42,12 +42,15 @@ def build_shaped_array(x, batch_dim: bool = False) -> core.ShapedArray:
   if batch_dim:
     shape = shape[1:]
     if sharding is not None:
-      if sharding.spec[0] is not None:
+      # The partitions alone: a spec's reduced and unreduced axes name no
+      # dimension, and a step's slice keeps them.
+      spec = sharding.spec
+      if spec.partitions[0] is not None:
         raise ValueError(
             "Batch dimension in scan `xs` cannot be sharded."
         )
       sharding = sharding.update(
-          spec=jax.sharding.PartitionSpec(*sharding.spec[1:]))
+          spec=spec.update(partitions=spec.partitions[1:]))
   return core.ShapedArray(
       shape=shape,
       dtype=jnp.result_type(x),
