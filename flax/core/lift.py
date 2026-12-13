@@ -826,7 +826,7 @@ def vmap(
         args_flat, _ = jax.tree.flatten(args)
         axes_flat = _broadcast_prefix_tree(in_axes, args)
         any_vmapped_axis_sharded = any(
-            jax.typeof(x).sharding.spec[i] == spmd_axis_name
+            jax.typeof(x).sharding.spec.partitions[i] == spmd_axis_name
             for x, i in zip(args_flat, axes_flat)
             if i is not None
         )

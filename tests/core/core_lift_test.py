@@ -268,6 +268,22 @@ class LiftTest(absltest.TestCase):
     self.assertEqual({(spec.partitions, spec.reduced) for spec in steps},
                      {((None,), frozenset({'model'}))})
 
+  def test_vmap_over_a_mesh_axis_reads_inputs_with_reduced_axes(self):
+    mesh = jax.make_mesh(
+        (1, 1), ('data', 'model'),
+        axis_types=(jax.sharding.AxisType.Explicit,) * 2)
+    x = jax.ShapeDtypeStruct((2, 4), jnp.float32, sharding=jax.NamedSharding(
+        mesh, jax.P(None, None, reduced={'model'})))
+
+    def f(scope, x):
+      return lift.vmap(
+          lambda scope, x: x * 2.0, variable_axes={'params': 0},
+          split_rngs={'params': True}, spmd_axis_name='data')(scope, x)
+
+    with jax.set_mesh(mesh):
+      y, _ = jax.eval_shape(init(f), random.key(0), x)
+    self.assertEqual(y.shape, (2, 4))
+
 
 if __name__ == '__main__':
   absltest.main()
